@@ -1,4 +1,7 @@
-#include "../openn.hpp"
+#include "../metrics/metrics.hpp"
+#include "../trainer/trainer.hpp"
+#include "../inferer/inferer.hpp"
+
 #include <iostream>
 #include <iomanip>
 #include <stdexcept>
@@ -43,7 +46,7 @@ int	main(int ac, char **av)
 		loader				test_data(testing);
 
 		// feel free to modify the raw value to experiment different architectures
-		const s_model_spec	spec = {INPUT_SIZE, OUTPUT_SIZE, 1, {{64, ACT_SIGMOID}}};
+		const s_model_spec	spec = {INPUT_SIZE, OUTPUT_SIZE, 2, {{64, ACT_SIGMOID}, {64, ACT_SIGMOID}}};
 
 		trainer				trainer_instance(spec, BATCH);
 		trainer_instance.init(DFT_RNG_SEED, DFT_RNG_STREAM_1);

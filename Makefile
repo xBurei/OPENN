@@ -5,7 +5,6 @@ CPPFLAGS := -I. -DPROFILE_MATMUL -DDEBUG_MODE
 BUILD    := build
 
 SRC      := matrix/matrix.cpp \
-			matrix/matmul.cpp \
 			matrix/operations.cpp \
 			loss/loss.cpp \
 			activation/activation.cpp \

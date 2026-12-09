@@ -38,6 +38,23 @@
 	the #DEBUG_MODE will not be compiled on release
 */
 
+/* Ressources used in order to make activation functions compile to AVX/SSE parallel instructions : 
+	https://cvw.cac.cornell.edu/vector/coding/vectorizable-code and following pages in workshop.
+	TLDR : 	- loop iterations count must be known before loop starts
+			- single control flow, or very simple branching (such as the ternary in relu)
+			- no function calls in loop
+			- only use direct indexing e.g arr[loop_counter]
+	To verify a function uses AVX/SSE, build with appropriate flags in Makefile then disasssemble
+	the func to check for AVX/SSE instructions/registers i.e xmm0/xmm1/ymm cmpntlss movss andps etc...
+	usefull command to check for these instructions : 
+
+	// Source - https://stackoverflow.com/a/50056059
+	// Posted by Andriy Makukha, modified by community. See post 'Timeline' for change history
+	// Retrieved 2026-12-05, License - CC BY-SA 4.0
+
+	awk '/[ \t](addps|addss|andnps|andps|cmpps|cmpss|comiss|cvtpi2ps|cvtps2pi|cvtsi2ss|cvtss2s|cvttps2pi|cvttss2si|divps|divss|ldmxcsr|maxps|maxss|minps|minss|movaps|movhlps|movhps|movlhps|movlps|movmskps|movntps|movss|movups|mulps|mulss|orps|rcpps|rcpss|rsqrtps|rsqrtss|shufps|sqrtps|sqrtss|stmxcsr|subps|subss|ucomiss|unpckhps|unpcklps|xorps|pavgb|pavgw|pextrw|pinsrw|pmaxsw|pmaxub|pminsw|pminub|pmovmskb|psadbw|pshufw)[ \t]/' YOURFILE.asm
+*/
+
 #ifdef DEBUG_MODE
 	static bool	mat_compatible(const matrix& a, const matrix& b)
 	{
@@ -71,8 +88,8 @@ void	activation::relu(matrix& Z)
 		// data[i] = (data[i] < 0.0f) ? 0.0f : data[i];
 		float& x = data[i];
 
-		if (x < 0.0f)
-			x = 0.0f;
+		/* This ternary allows the compiler to vectorize this loop */
+		x = (x < 0.0f) ? 0.0f : x;
 	}
 }
 
@@ -89,9 +106,8 @@ void	activation::relu_derivative_hadamard(matrix& dZ, const matrix& A)
 
 	for (size_t i = 0; i < n; i++)
 	{
-		// data_dZ[i] = (data_A[i] <= 0.0f) ? 0.0f : data_dZ[i];
-		if (data_A[i] <= 0.0f)
-			data_dZ[i] = 0.0f;
+		/* Same thing here, ternary for loop vectorization */
+		data_dZ[i] = data_A[i] <= 0.0f ? 0.0f : data_dZ[i];
 	}
 }
 
@@ -110,13 +126,15 @@ void	activation::leaky_relu(matrix& Z)
 
 	float	*data = Z.get_data();
 	size_t	n = Z.size_floats();
-
+	
+	
 	for (size_t i = 0; i < n; i++)
 	{
-		float& x = data[i];
-
-		if (x < 0.0f)
-			x *= LEAKY_RELU_ALPHA;
+		float x = data[i] * LEAKY_RELU_ALPHA;
+		//Compute data regardless, assign if confition met. This allows for loop to be vectorized too.
+		
+		if (x <= 0.0f)
+			data[i] = x;
 	}
 }
 
@@ -133,8 +151,11 @@ void	activation::leaky_relu_derivative_hadamard(matrix& dZ, const matrix& A)
 
 	for (size_t i = 0; i < n; i++)
 	{
-		if (data_A[i] <= 0.0f)
-			data_dZ[i] *= LEAKY_RELU_ALPHA;
+		float x = data_dZ[i];
+		data_dZ[i] *= LEAKY_RELU_ALPHA;
+
+		if (data_A[i] > 0.0f)
+			data_dZ[i] = x;
 	}
 }
 
@@ -194,20 +215,15 @@ void	activation::sigmoid(matrix& Z)
 			throw std::invalid_argument("sigmoid: bad shape");
 	#endif
 
-	float	*data = Z.get_data();
+	float 	*data = Z.get_data();
 	size_t	n = Z.size_floats();
 
+	/* Conditional here prevents loop vectorization */
 	for (size_t i = 0; i < n; i++)
 	{
 		float&	x = data[i];
 
-		if (x >= 0.0f)
-			x = 1.0f / (1.0f + std::exp(-x));
-		else
-		{
-			const float e = std::exp(x);
-			x = e / (1.0f + e);
-		}
+		x = 1.0f / (1.0f + std::exp(-x));
 	}
 }
 
