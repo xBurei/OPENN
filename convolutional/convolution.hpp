@@ -18,7 +18,7 @@ typedef struct  s_kernels_info
             - add lecun's tanh
             - max pooling
             - understand backprog for cnns
-            - FINISH IM2COL IMPL <-----
+            - FINISH IM2ROW IMPL <-----
             - add other cmputations methods for ccns i.e im2row kn2col kn2row
  */
 
@@ -56,7 +56,7 @@ class convolutional
         }
 
         /* https://iq.opengenus.org/im2col/ good opti for convolutions on CPU */
-        void    im2col(const matrix &X, float *patches)
+        void    im2row(const matrix &X, float *patches)
         {
             int         K = kernel_.size;
             size_t      S = kernel_.stride;
